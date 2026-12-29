@@ -11,7 +11,7 @@ $tag = 'v' + $new.ToString(3)
 # The same program, built as version 0.1.0 and pointed at the local server.
 Copy-Item "$root\src\*" "$work\src"
 (Get-Content "$work\src\Program.cs" -Raw) -replace 'Version\("[\d.]+"\)\]', 'Version("0.1.0.0")]' | Set-Content "$work\src\Program.cs"
-& $csc /nologo /define:TEST /target:winexe "/out:$work\old.exe" /resource:"$root\src\app.ico",app.ico /win32manifest:"$root\src\app.manifest" /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$work\src\*.cs"
+& $csc /nologo /define:TEST /target:winexe "/out:$work\old.exe" "/resource:$root\src\app.ico,app.ico" "/win32manifest:$root\src\app.manifest" /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$work\src\*.cs"
 if ($LASTEXITCODE) { throw 'old build failed' }
 New-Item -ItemType Directory -Force "$work\bad" | Out-Null
 Set-Content "$work\bad\bad.cs" "[assembly: System.Reflection.AssemblyVersion(`"$new`")] class P { static int Main() { return 3; } }"

@@ -8,8 +8,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Decky Launcher")]
 [assembly: AssemblyProduct("Decky Launcher")]
 [assembly: AssemblyDescription("Installs, starts and updates Decky Loader on Windows")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyFileVersion("1.3.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace DeckyLauncher
@@ -60,7 +60,7 @@ namespace DeckyLauncher
                     Engine engine = new Engine(Settings.Load());
                     SystemEvents.SessionEnding += delegate { engine.SessionEnding = true; };
                     bool hidden = Array.IndexOf(args, "--tray") >= 0;
-                    SelfUpdater self = new SelfUpdater(engine.Settings);
+                    SelfUpdater self = new SelfUpdater();
 #if TEST
                     // Only in test builds: take updates from a local server, without asking.
                     SelfUpdater.Api = SelfUpdater.Prefix = Environment.GetEnvironmentVariable("DL_TEST_URL");
@@ -69,7 +69,7 @@ namespace DeckyLauncher
                     MainForm form = new MainForm(engine, plugins, self, hidden);
                     engine.Begin();
                     plugins.Begin();
-                    self.Begin();
+                    SelfUpdater.CleanUp();
 #if TEST
                     form.TestUpdate();
 #endif

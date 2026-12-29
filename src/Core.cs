@@ -61,7 +61,6 @@ namespace DeckyLauncher
         public string StagedVersion;   // downloaded and verified, waiting to be swapped in
         public string BackupVersion;   // version of PluginLoader.exe.bak
         public string RunningVersion;  // what the launcher last put in place
-        public string SkipLauncher;    // launcher version the user skipped
         public string SkipVersion;     // skipped by the user, or failed to start here
         public bool Trial;             // current version hasn't started successfully yet
         public bool CreatedSteamFlag;

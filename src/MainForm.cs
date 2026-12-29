@@ -85,7 +85,7 @@ namespace DeckyLauncher
         readonly Engine engine;
         readonly PluginManager plugins;
         readonly SelfUpdater self;
-        readonly LinkLabel selfLink;
+        readonly Button selfButton;
         readonly Label pluginTitle, pluginDetail;
         readonly Dot pluginDot;
         PluginForm pluginForm;
@@ -157,10 +157,10 @@ namespace DeckyLauncher
             Ui.Link(this, "Decky log", 18, 552, 76).LinkClicked += delegate { OpenLog(); };
             LinkLabel un = Ui.Link(this, "Uninstall Decky", 304, 552, 120); Ui.RightAlign(un, 424);
             un.LinkClicked += delegate { Uninstall(); };
-            selfLink = Ui.Link(this, "", 110, 552, 190); selfLink.Visible = false;
-            selfLink.LinkClicked += delegate { UpdateSelf(); };
-            note = Ui.Text(this, 18, 578, 406, 22, 8.5f, false, Ui.Muted);
-            note.Text = SelfUpdater.Version + ". Closing this window keeps Decky running from the tray.";
+            selfButton = Ui.Button(this, 145, 546, 150, 32, Ui.Field, Ui.Ink); selfButton.Text = "Update launcher";
+            selfButton.Font = Ui.Font(9f, false);
+            selfButton.Click += delegate { UpdateSelf(); };
+            note = Ui.Text(this, 18, 584, 406, 22, 8.5f, false, Ui.Muted);
             ResumeLayout(false);
 
             filling = true;
@@ -289,10 +289,8 @@ namespace DeckyLauncher
                 : (s.Installed == null ? "Latest is " + s.Latest + "." : s.UpdateAvailable ? s.Latest + " is available." : "Up to date.")
                     + " Checked " + s.LastCheck.ToString("t") + ".";
             SetText(updateText, u); check.Enabled = s.Busy == null;
-            Release mine = self.Available;
-            selfLink.Visible = mine != null;
-            if (mine != null) SetText(selfLink, self.Updating ? "Updating the launcher\u2026" : "Update launcher to " + mine.Version);
-            selfLink.Enabled = !self.Updating;
+            SetText(note, self.Status ?? SelfUpdater.Version + ". Closing this window keeps Decky running from the tray.");
+            selfButton.Enabled = !self.Busy && !working;
             trayStatus.Text = title;
 
             PluginSnapshot ps = plugins.Current;
@@ -313,20 +311,14 @@ namespace DeckyLauncher
 
         void RenderPrompt(Snapshot s, PluginSnapshot ps)
         {
-            // One at a time: the launcher, then Decky, then plugins.
-            string mine = self.Ask;
-            string key = mine != null ? "launcher " + mine : s.Ask != null ? "decky " + s.Ask : null;
+            // One at a time: Decky first, then plugins.
+            string key = s.Ask != null ? "decky " + s.Ask : null;
             if (key == null && ps.Ask != null)
                 foreach (PluginInfo i in ps.Ask) key += i.Folder + " " + i.Update.Marker + "\n";
             if (prompt != null && key != prompt.Key) { prompt.Dispose(); prompt = null; }
             if (key == null || prompt != null || Win.FullScreenBusy()) return; // never on top of a game
 
-            if (mine != null)
-                prompt = new UpdatePrompt(key, "Decky Launcher " + mine + " is available",
-                    "You have " + SelfUpdater.Version + ". Update now? Decky restarts, so Steam's interface will reload.",
-                    "Update", "Skip this version", Icon, UpdateSelf, self.Later, delegate { self.Skip(mine); },
-                    "What's new", delegate { Win.Open("https://github.com/" + SelfUpdater.Repo + "/releases/tag/" + mine); });
-            else if (s.Ask != null)
+            if (s.Ask != null)
             {
                 string v = s.Ask;
                 prompt = new UpdatePrompt(key, "Decky " + v + " is available",
@@ -444,16 +436,15 @@ namespace DeckyLauncher
 #if TEST
         public void TestUpdate()
         {
-            self.Check(true);
-            Background(delegate { while (self.Available == null) Thread.Sleep(100); OnUi(UpdateSelf); });
+            UpdateSelf();
         }
 #endif
-        void CheckAll() { engine.Check(); plugins.Check(true); self.Check(true); }
+        void CheckAll() { engine.Check(); plugins.Check(true); }
 
         void UpdateSelf()
         {
             bool show = Visible;
-            Work(delegate { self.Install(show); if (self.Updating) OnUi(Quit); });
+            Work(delegate { if (self.Update(show)) OnUi(Quit); });
         }
 
         void OpenLog()

@@ -17,7 +17,7 @@ Not made by the Decky team. Decky's Windows builds are experimental, and many pl
 - Restarts Decky when it asks (exit code 42) or crashes, and applies updates started inside Decky.
 - Asks before downloading a new version, then installs it when Steam is closed or Decky next starts.
 - Lists installed plugins, adds plugins from a GitHub repo, and asks when one of those repos has a new version.
-- Updates itself from this repo, after asking.
+- Updates itself from this repo when you click **Update launcher**. It never checks for its own updates by itself.
 - Goes back to the previous version if a new Decky or launcher doesn't start.
 
 Decky runs with your normal rights, not as administrator. Steam's debugging switch lets programs on this PC control Steam's interface, which is how Decky works.

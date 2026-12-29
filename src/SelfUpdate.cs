@@ -1,9 +1,8 @@
-// Updates the launcher itself from its own GitHub releases, after asking.
+// Updates the launcher itself from its own GitHub releases, when asked to.
 using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using System.Threading;
 
 namespace DeckyLauncher
 {
@@ -14,77 +13,50 @@ namespace DeckyLauncher
         public static string Api = "https://api.github.com/repos/" + Repo + "/releases?per_page=10";
         public static string Prefix = "https://github.com/" + Repo + "/releases/download/";
 
-        readonly Settings settings;
-        readonly object gate = new object();
-        Timer timer;
-        DateTime nextCheck = DateTime.UtcNow.AddSeconds(30), askAgain;
-        int failures;
-        bool busy;
+        volatile bool busy;
+        public volatile string Status; // shown in the main window
 
-        public volatile Release Available; // newer than this one
-        public volatile string Ask;        // version to ask the user about
-        public volatile bool Updating;
-
-        public SelfUpdater(Settings s) { settings = s; }
-
+        public bool Busy { get { return busy; } }
         public static string Mine { get { return Assembly.GetExecutingAssembly().Location; } }
         public static string Version { get { return "v" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3); } }
 
-        public void Begin()
-        {
-            try { File.Delete(Mine + ".old"); } catch { }
-            timer = new Timer(delegate { if (DateTime.UtcNow >= nextCheck) Check(false); }, null, 5000, 5000);
-        }
+        // Removes what the previous update left behind.
+        public static void CleanUp() { try { File.Delete(Mine + ".old"); } catch { } }
 
-        public void Later() { askAgain = DateTime.UtcNow.AddHours(24); Ask = null; }
-        public void Skip(string v) { settings.SkipLauncher = v; settings.Save(); Ask = null; }
-
-        public void Check(bool asked)
+        // Only runs when the user clicks the button; the launcher never checks for its own updates by itself.
+        // True means the new launcher is started and waiting for this one to quit.
+        public bool Update(bool showWindow)
         {
-            lock (gate) { if (busy || Updating) return; busy = true; }
-            nextCheck = DateTime.UtcNow.AddHours(6);
-            Thread t = new Thread(delegate()
-            {
-                try
-                {
-                    Release r = GitHub.Pick(GitHub.Text(Api, "application/vnd.github+json"), false, Asset, Prefix);
-                    failures = 0;
-                    if (r == null || Ver.Compare(r.Version, Version) <= 0) { Available = null; Ask = null; return; }
-                    Available = r;
-                    if (asked || (settings.AskUpdates && r.Version != settings.SkipLauncher && DateTime.UtcNow >= askAgain)) Ask = r.Version;
-                }
-                catch (Exception e)
-                {
-                    Log.Write("Launcher update check failed: " + e.Message);
-                    nextCheck = GitHub.RetryAt(e, ++failures);
-                }
-                finally { lock (gate) busy = false; }
-            });
-            t.IsBackground = true;
-            t.Start();
-        }
-
-        // Runs on a worker thread. When it returns, the new launcher is waiting for this one to quit.
-        public void Install(bool showWindow)
-        {
-            Release r = Available;
-            if (r == null || Updating) return;
-            Ask = null;
-            Updating = true;
+            if (busy) return false;
+            busy = true;
             string fresh = Path.Combine(Paths.Data, "launcher-update.exe");
+            bool done = false;
             try
             {
+                Status = "Checking for a new launcher\u2026";
+                Release r = GitHub.Pick(GitHub.Text(Api, "application/vnd.github+json"), false, Asset, Prefix);
+                if (r == null || Ver.Compare(r.Version, Version) <= 0)
+                {
+                    Status = Version + " is the latest launcher.";
+                    return false;
+                }
+                Status = "Updating the launcher to " + r.Version + "\u2026";
                 Download(r, fresh);
                 Swap(fresh, Mine, showWindow ? "--updated" : "--updated --tray");
                 Log.Write("Launcher updated from " + Version + " to " + r.Version);
+                return done = true;
             }
             catch (Exception e)
             {
-                Updating = false;
                 Log.Write("Launcher update failed: " + e.Message);
-                throw new Exception("The launcher couldn't update itself. " + GitHub.Explain(e), e);
+                Status = "Launcher not updated. " + GitHub.Explain(e);
+                return false;
             }
-            finally { try { File.Delete(fresh); } catch { } }
+            finally
+            {
+                try { File.Delete(fresh); } catch { }
+                if (!done) busy = false;
+            }
         }
 
         public static void Download(Release r, string to)

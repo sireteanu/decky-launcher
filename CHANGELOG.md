@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.1
+
+- The launcher no longer checks for its own updates by itself. Click **Update launcher** to check and update in one go.
+
 ## v1.3.0
 
 - The launcher can update itself. It asks first, checks the download, and goes back to the old version if the new one doesn't start.
