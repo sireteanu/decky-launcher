@@ -11,7 +11,7 @@ $tag = 'v' + $new.ToString(3)
 # The same program, built as version 0.1.0 and pointed at the local server.
 Copy-Item "$root\src\*" "$work\src"
 (Get-Content "$work\src\Program.cs" -Raw) -replace 'Version\("[\d.]+"\)\]', 'Version("0.1.0.0")]' | Set-Content "$work\src\Program.cs"
-& $csc /nologo /define:TEST /target:winexe "/out:$work\old.exe" "/resource:$root\src\app.ico,app.ico" "/win32manifest:$root\src\app.manifest" /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$work\src\*.cs"
+& $csc /nologo /define:TEST /target:winexe "/out:$work\old.exe" "/resource:$root\src\app.ico,app.ico" "/resource:$root\src\tray-green.ico,tray-green.ico" "/resource:$root\src\tray-amber.ico,tray-amber.ico" "/resource:$root\src\tray-red.ico,tray-red.ico" "/win32manifest:$root\src\app.manifest" /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$work\src\*.cs"
 if ($LASTEXITCODE) { throw 'old build failed' }
 New-Item -ItemType Directory -Force "$work\bad" | Out-Null
 Set-Content "$work\bad\bad.cs" "[assembly: System.Reflection.AssemblyVersion(`"$new`")] class P { static int Main() { return 3; } }"
@@ -54,6 +54,8 @@ try {
     'ok    the new version keeps running'
     if ((Running)[0].MainWindowTitle -ne 'Decky Launcher') { throw "FAIL  the window did not come back" }
     'ok    its window is open'
+    if (Select-String -Path $log -Pattern 'Icon:' -Quiet) { throw 'FAIL  an icon did not load' }
+    'ok    all icons load'
 }
 finally {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing

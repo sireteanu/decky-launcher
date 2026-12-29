@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.3.2
+
+- New gamepad icon.
+- The tray icon shows Decky's state: green when it's running, amber when an update is waiting, red when it isn't running.
+
 ## v1.3.1
 
 - The launcher no longer checks for its own updates by itself. Click **Update launcher** to check and update in one go.

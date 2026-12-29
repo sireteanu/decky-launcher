@@ -102,6 +102,7 @@ namespace DeckyLauncher
         readonly ToolStripMenuItem trayStatus;
         Action mainAction;
         UpdatePrompt prompt;
+        readonly System.Collections.Generic.Dictionary<string, Icon> trayIcons = new System.Collections.Generic.Dictionary<string, Icon>();
         bool filling, reallyQuit, working, hiddenStart;
 
         public MainForm(Engine e, PluginManager p, SelfUpdater u, bool startHidden)
@@ -116,7 +117,7 @@ namespace DeckyLauncher
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            Icon = LoadIcon(Size.Empty);
+            Icon = LoadIcon("app", Size.Empty);
 
             Panel card = Card(16, 16, 408, 174);
             deckyDot = new Dot(); Ui.Put(deckyDot, 16, 22, 12, 12); card.Controls.Add(deckyDot);
@@ -186,7 +187,8 @@ namespace DeckyLauncher
             menu.Items.Add("Check for updates", null, delegate { ShowWindow(); CheckAll(); });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Quit and stop Decky", null, delegate { Quit(); });
-            tray.Icon = LoadIcon(SystemInformation.SmallIconSize); // drawn for this size, not shrunk
+            foreach (string n in new string[] { "app", "tray-green", "tray-amber", "tray-red" }) trayIcons[n] = LoadIcon(n, SystemInformation.SmallIconSize);
+            tray.Icon = trayIcons["app"]; // drawn for this size, not shrunk
             tray.Text = "Decky Launcher"; tray.ContextMenuStrip = menu; tray.Visible = true;
             tray.MouseClick += delegate(object o, MouseEventArgs a) { if (a.Button == MouseButtons.Left) ShowWindow(); };
             tray.BalloonTipClicked += delegate { ShowWindow(); };
@@ -198,11 +200,11 @@ namespace DeckyLauncher
             Background(delegate { StartMode m = Startup.Current(); OnUi(delegate { ShowStartup(m); }); });
         }
 
-        static Icon LoadIcon(Size size)
+        static Icon LoadIcon(string name, Size size)
         {
             try
             {
-                using (System.IO.Stream s = typeof(MainForm).Assembly.GetManifestResourceStream("app.ico"))
+                using (System.IO.Stream s = typeof(MainForm).Assembly.GetManifestResourceStream(name + ".ico"))
                     return size.IsEmpty ? new Icon(s) : new Icon(s, size);
             }
             catch (Exception e) { Log.Write("Icon: " + e.Message); return SystemIcons.Application; }
@@ -299,8 +301,25 @@ namespace DeckyLauncher
             SetText(pluginDetail, ups == 1 ? "1 update available" : ups > 1 ? ups + " updates available" : "View, add or remove plugins.");
             pluginDot.ForeColor = ups > 0 ? Ui.Accent : ps.Installed.Count > 0 ? Ui.Good : Ui.Idle;
             RenderPrompt(s, ps);
-            string tip = "Decky Launcher: " + title; tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
+            bool waiting = s.UpdateAvailable && s.Latest != settings.SkipVersion
+                || ps.Installed.Exists(delegate(PluginInfo i) { return i.Update != null && !i.Skipped; });
+            Icon now = trayIcons[TrayIcon(s.State, waiting)];
+            if (tray.Icon != now) tray.Icon = now;
+            string tip = "Decky Launcher: " + title + (waiting ? ", update waiting" : ""); tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
         }
+        // Green: running. Amber: running, with an update waiting. Red: not running. No dot: starting, or not installed.
+        public static string TrayIcon(DeckyState state, bool updateWaiting)
+        {
+            switch (state)
+            {
+                case DeckyState.Running: return updateWaiting ? "tray-amber" : "tray-green";
+                case DeckyState.Stopped:
+                case DeckyState.Blocked:
+                case DeckyState.Failed: return "tray-red";
+                default: return "app";
+            }
+        }
+
         void ShowPlugins()
         {
             if (pluginForm == null || pluginForm.IsDisposed) pluginForm = new PluginForm(plugins, Icon);
