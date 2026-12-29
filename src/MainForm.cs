@@ -436,7 +436,7 @@ namespace DeckyLauncher
 #if TEST
         public void TestUpdate()
         {
-            UpdateSelf();
+            Background(delegate { Thread.Sleep(3000); OnUi(UpdateSelf); });
         }
 #endif
         void CheckAll() { engine.Check(); plugins.Check(true); }
